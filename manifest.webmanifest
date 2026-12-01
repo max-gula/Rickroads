@@ -2,8 +2,6 @@
  "name": "RickRoads",
  "short_name": "RickRoads",
  "description": "Preset driving tracks on local roads",
- "start_url": "./",
- "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#000000",
