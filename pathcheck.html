@@ -1,44 +1,28 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<style>html,body,#m{margin:0;height:100%;background:#000}#t{position:fixed;top:8px;left:8px;z-index:9;color:#fff;font:14px sans-serif;background:#000a;padding:6px 10px;border-radius:8px}</style></head>
-<body><div id="t"></div><div id="m"></div><script>
-const OMT = 'openmaptiles';
-const ln = (id, filter, color, w, extra = {}) => Object.assign({id, type: 'line', source: OMT, 'source-layer': 'transportation', filter, layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': color, 'line-width': w}}, extra);
-const W = (pairs) => ['interpolate', ['exponential', 1.5], ['zoom'], ...pairs];
-const cls = list => ['match', ['get', 'class'], list, true, false];
-const PATH_DIM = {c: '#33507a', w: W([13, .9, 16, 2.2, 19, 5])}, PATH_WALK = {c: '#6f9bd6', w: W([13, 1.4, 16, 3.4, 19, 8])};
-function pathEmph(on) { try { const p = on ? PATH_WALK : PATH_DIM; map.setPaintProperty('path', 'line-color', p.c); map.setPaintProperty('path', 'line-width', p.w); } catch (e) {} }
-const STYLE = {
-  version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sources: {},
-  layers: [
-    {id: 'bg', type: 'background', paint: {'background-color': '#000306'}},
-    {id: 'park', type: 'fill', source: OMT, 'source-layer': 'landuse', filter: cls(['park', 'cemetery', 'grass', 'recreation_ground', 'golf_course']), paint: {'fill-color': '#06190f'}},
-    {id: 'park2', type: 'fill', source: OMT, 'source-layer': 'park', paint: {'fill-color': '#06190f'}},
-    {id: 'wood', type: 'fill', source: OMT, 'source-layer': 'landcover', filter: cls(['wood', 'grass']), paint: {'fill-color': '#051a10', 'fill-opacity': .9}},
-    {id: 'water', type: 'fill', source: OMT, 'source-layer': 'water', paint: {'fill-color': '#05173a'}},
-    {id: 'waterway', type: 'line', source: OMT, 'source-layer': 'waterway', paint: {'line-color': '#0a2a63', 'line-width': W([10, 1, 16, 5, 19, 14])}},
-    {id: 'building', type: 'fill', source: OMT, 'source-layer': 'building', minzoom: 15, paint: {'fill-color': '#080c13', 'fill-outline-color': '#111827'}},
-    // footpaths, shared paths, cycleways, steps and bush trails (OpenMapTiles class "path"); platforms and indoor corridors left out
-    ln('path', ['all', cls(['path']), ['!', ['match', ['get', 'subclass'], ['platform', 'corridor'], true, false]]], PATH_DIM.c, PATH_DIM.w, {paint: {'line-color': PATH_DIM.c, 'line-width': PATH_DIM.w, 'line-dasharray': [1.4, 1.1]}}),
-    ln('minor-case', cls(['minor', 'service', 'track']), '#05080d', W([12, 1, 16, 7, 19, 26])),
-    ln('minor', cls(['minor', 'service', 'track']), '#18233a', W([12, .6, 16, 5, 19, 22])),
-    ln('mid-case', cls(['tertiary', 'secondary']), '#05080d', W([10, 1.2, 16, 10, 19, 34])),
-    ln('mid', cls(['tertiary', 'secondary']), '#213252', W([10, .8, 16, 8, 19, 30])),
-    ln('major-case', cls(['primary', 'trunk', 'motorway']), '#071021', W([8, 1.5, 16, 14, 19, 42])),
-    ln('major', cls(['primary', 'trunk', 'motorway']), '#2a4572', W([8, 1, 16, 11, 19, 38])),
-    ln('rail', cls(['rail', 'transit']), '#1b2433', 1.5, {paint: {'line-color': '#1b2433', 'line-width': 1.5, 'line-dasharray': [3, 3]}}),
-    {id: 'water-name', type: 'symbol', source: OMT, 'source-layer': 'water_name', layout: {'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'symbol-placement': 'line'}, paint: {'text-color': '#3f7fe0', 'text-halo-color': '#000', 'text-halo-width': 1.2}},
-    {id: 'road-name', type: 'symbol', source: OMT, 'source-layer': 'transportation_name', minzoom: 13, layout: {'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 18, 14], 'symbol-placement': 'line', 'text-max-angle': 30, 'text-pitch-alignment': 'viewport'}, paint: {'text-color': '#7f8ca3', 'text-halo-color': '#000306', 'text-halo-width': 1.5}},
-    {id: 'place', type: 'symbol', source: OMT, 'source-layer': 'place', filter: cls(['suburb', 'neighbourhood', 'village', 'town', 'hamlet']), layout: {'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15}, paint: {'text-color': '#5f6b80', 'text-halo-color': '#000', 'text-halo-width': 1.5}}
-  ]
-};
-
-
-const q=new URLSearchParams(location.search), walk=q.get('walk')==='1';
-const map=new maplibregl.Map({container:'m',style:{version:8,glyphs:STYLE.glyphs,sources:{},layers:[STYLE.layers[0]]},center:[+(q.get('lng')||145.1095),+(q.get('lat')||-37.7255)],zoom:+(q.get('z')||16)});
-map.on('load',()=>{map.addSource(OMT,{type:'vector',url:'https://tiles.openfreemap.org/planet'});for(const l of STYLE.layers.slice(1))map.addLayer(l);if(walk){map.setPaintProperty('path','line-color',PATH_WALK.c);map.setPaintProperty('path','line-width',PATH_WALK.w);}});
-map.on('idle',()=>{const f=map.querySourceFeatures(OMT,{sourceLayer:'transportation'}).filter(f=>f.properties.class==='path');const sc={};f.forEach(x=>sc[x.properties.subclass]=(sc[x.properties.subclass]||0)+1);
-document.getElementById('t').textContent='z'+map.getZoom().toFixed(1)+' path pieces: '+JSON.stringify(sc)+(walk?' (walking)':'');});
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>body{margin:0;background:#000306;color:#fff;font:13px sans-serif}#t{padding:8px;white-space:pre-wrap}canvas{display:block}</style></head>
+<body><canvas id="c" width="600" height="600"></canvas><div id="t">loading…</div>
+<script type="module">
+import {VectorTile} from 'https://esm.sh/@mapbox/vector-tile@1.3.1';
+import Pbf from 'https://esm.sh/pbf@3.2.1';
+const q=new URLSearchParams(location.search), lat=+(q.get('lat')||-37.733), lng=+(q.get('lng')||145.096), walk=q.get('walk')==='1', Z=14;
+const fx=(lng+180)/360*2**Z, r=lat*Math.PI/180, fy=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**Z;
+const tj=await (await fetch('https://tiles.openfreemap.org/planet')).json(), url=tj.tiles[0];
+const c=document.getElementById('c'), x=c.getContext('2d'), S=600/2.2, ox=fx-1.1, oy=fy-1.1;
+const feats=[];
+for (let tx=Math.floor(ox); tx<=Math.floor(ox+2.2); tx++) for (let ty=Math.floor(oy); ty<=Math.floor(oy+2.2); ty++) {
+  const buf=await (await fetch(url.replace('{z}',Z).replace('{x}',tx).replace('{y}',ty))).arrayBuffer();
+  const vt=new VectorTile(new Pbf(buf));
+  for (const ln of ['transportation','transportation_name']) { const L=vt.layers[ln]; if (!L) continue;
+    for (let i=0;i<L.length;i++){const f=L.feature(i); feats.push({layer:ln,p:f.properties,g:f.loadGeometry(),tx,ty,ext:L.extent,type:f.type});}}
+}
+const draw=(f,col,w,dash)=>{x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash||[]);x.lineCap='round';
+  for(const ring of f.g){x.beginPath();ring.forEach((pt,k)=>{const X=(f.tx+pt.x/f.ext-ox)*S,Y=(f.ty+pt.y/f.ext-oy)*S;k?x.lineTo(X,Y):x.moveTo(X,Y);});x.stroke();}};
+const T=feats.filter(f=>f.layer==='transportation'&&f.type===2);
+T.filter(f=>['minor','service','track'].includes(f.p.class)).forEach(f=>draw(f,'#18233a',5));
+T.filter(f=>['tertiary','secondary'].includes(f.p.class)).forEach(f=>draw(f,'#213252',8));
+T.filter(f=>['primary','trunk','motorway'].includes(f.p.class)).forEach(f=>draw(f,'#2a4572',11));
+const P=T.filter(f=>f.p.class==='path'&&!['platform','corridor'].includes(f.p.subclass));
+P.forEach(f=>draw(f,walk?'#6f9bd6':'#33507a',walk?3.4:2.2,[3,2.5]));
+const sc={}; P.forEach(f=>sc[f.p.subclass]=(sc[f.p.subclass]||0)+1);
+const names=[...new Set(feats.filter(f=>f.layer==='transportation_name'&&(f.p.class==='path'||f.p.class==='track')).map(f=>f.p.name))].filter(Boolean);
+document.getElementById('t').textContent=`tiles ${url.split('/')[4]} z${Z}\npath pieces by type: ${JSON.stringify(sc)}\ntracks (class track): ${T.filter(f=>f.p.class==='track').length}\nnamed paths: ${names.join(', ')}`;
 </script></body></html>
