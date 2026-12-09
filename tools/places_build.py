@@ -5,6 +5,20 @@ BBOX = (144.30, -38.55, 145.70, -37.35)      # west, south, east, north
 src = 'mel.parquet'
 if not os.path.exists(src):
     subprocess.run(['overturemaps', 'download', '--bbox=' + ','.join(map(str, BBOX)), '-f', 'geoparquet', '--type=place', '-o', src], check=True)
+# suburbs: many businesses are tagged just "Melbourne"; give those the nearest suburb instead
+import numpy as np
+if not os.path.exists('div.parquet'):
+    subprocess.run(['overturemaps', 'download', '--bbox=' + ','.join(map(str, BBOX)), '-f', 'geoparquet', '--type=division', '-o', 'div.parquet'], check=True)
+dv = pq.read_table('div.parquet').to_pylist()
+subs = [((r.get('names') or {}).get('primary'), (r.get('bbox') or {}).get('ymin'), (r.get('bbox') or {}).get('xmin')) for r in dv if r.get('subtype') in ('locality', 'neighborhood', 'macrohood')]
+subs = [x for x in subs if x[0] and x[1] is not None and x[0].lower() != 'melbourne']
+print('suburbs', len(subs), subs[:5])
+SLAT = np.array([x[1] for x in subs]); SLNG = np.array([x[2] for x in subs]); SNAME = [x[0] for x in subs]
+def suburb(lat, lng):
+    if not len(SLAT): return None
+    d = (SLAT - lat) ** 2 + ((SLNG - lng) * math.cos(math.radians(lat))) ** 2
+    i = int(np.argmin(d)); return SNAME[i] if d[i] < (4 / 111) ** 2 else None
+CBD = (-37.8136, 144.9631)
 t = pq.read_table(src); cols = t.column_names; print('columns', cols)
 rows = t.to_pylist(); print('rows', len(rows))
 def g(d, *ks):
@@ -24,7 +38,10 @@ for r in rows:
     cat = r.get('basic_category') or g(r, 'categories', 'primary') or ''
     cat = cat.replace('_', ' ')
     ad = (r.get('addresses') or [None])[0] or {}
-    addr = ', '.join(x for x in [(ad.get('freeform') or '').strip(), (ad.get('locality') or '').strip()] if x)
+    loc = (ad.get('locality') or '').strip()
+    if (not loc or loc.lower() in ('melbourne', 'melbourne vic', 'victoria')) and math.hypot(lat - CBD[0], (lon - CBD[1]) * .79) > .03:
+        loc = suburb(lat, lon) or loc
+    addr = ', '.join(x for x in [(ad.get('freeform') or '').strip(), loc] if x)
     key = f'{math.floor(lat * 10)}_{math.floor(lon * 10)}'
     ct = cats[key]; ci = ct.setdefault(cat, len(ct))
     cells[key].append([name, ci, round(lat, 5), round(lon, 5), addr, round(conf, 2)])
